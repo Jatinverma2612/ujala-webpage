@@ -1,0 +1,13 @@
+@import "tailwindcss";
+
+@theme inline {
+  --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+  --color-brand-red: #E30613;
+  --color-brand-navy: #0B1A2E;
+  --color-brand-navy-deep: #011224;
+  --color-brand-bg: #F5F7FA;
+}
+
+html {
+  scroll-behavior: smooth;
+}
