@@ -1,7 +1,13 @@
+"use client";
+
+import { useState } from "react";
 import Image from "next/image";
 import { ArrowRight, Headset } from "lucide-react";
+import ContactModal from "@/components/ContactModal";
 
 export default function PartnerBanner() {
+  const [isModalOpen, setIsModalOpen] = useState(false);
+
   return (
     <section
       id="dealer-network"
@@ -67,7 +73,7 @@ export default function PartnerBanner() {
               href="#"
               className="mt-5 inline-flex items-center gap-2 rounded-md border border-white/40 bg-black/25 px-5 py-2.5 text-[13px] font-medium text-white transition-colors hover:bg-white/15"
             >
-              <span>Become a Dealer</span>
+              <span>Become a Partner</span>
               <ArrowRight className="h-3.5 w-3.5" strokeWidth={2} />
             </a>
           </div>
@@ -84,16 +90,23 @@ export default function PartnerBanner() {
               Our team is here to help you with product enquiries, dealership
               opportunities or support.
             </p>
-            <a
-              href="#"
-              className="mt-5 inline-flex items-center justify-center gap-2 rounded-md bg-[#E30613] px-6 py-2.5 text-[13px] font-semibold text-white shadow-sm transition-colors hover:bg-[#c70510]"
+            <button
+              type="button"
+              onClick={() => setIsModalOpen(true)}
+              className="mt-5 inline-flex cursor-pointer items-center justify-center gap-2 rounded-md bg-[#E30613] px-6 py-2.5 text-[13px] font-semibold text-white shadow-sm transition-colors hover:bg-[#c70510]"
             >
               <span>Contact Us</span>
               <Headset className="h-4 w-4" strokeWidth={2} />
-            </a>
+            </button>
           </div>
         </div>
       </div>
+
+      {/* Contact Us Form Modal */}
+      <ContactModal
+        isOpen={isModalOpen}
+        onClose={() => setIsModalOpen(false)}
+      />
     </section>
   );
 }

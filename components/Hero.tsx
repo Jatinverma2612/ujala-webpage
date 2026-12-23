@@ -1,5 +1,5 @@
 import Image from "next/image";
-import { ArrowRight, MapPin } from "lucide-react";
+import { ArrowRight, Handshake } from "lucide-react";
 
 export default function Hero() {
   return (
@@ -57,8 +57,8 @@ export default function Hero() {
                 href="#dealer-network"
                 className="inline-flex items-center gap-2 rounded-lg border border-gray-200 bg-white/95 px-5 py-2.5 text-[13.5px] font-semibold text-[#0D1927] shadow-sm transition-colors hover:bg-white"
               >
-                <MapPin className="h-4 w-4 text-[#0D1927]" strokeWidth={2} />
-                <span>Find a Dealer</span>
+                <Handshake className="h-4 w-4 text-[#0D1927]" strokeWidth={2} />
+                <span>Partner With Us</span>
               </a>
             </div>
           </div>

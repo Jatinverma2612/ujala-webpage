@@ -1,5 +1,8 @@
+"use client";
+
+import { useCallback, useEffect, useRef, useState } from "react";
 import Image from "next/image";
-import { ArrowRight } from "lucide-react";
+import { ArrowRight, ChevronLeft, ChevronRight } from "lucide-react";
 
 const PRODUCTS = [
   {
@@ -22,9 +25,131 @@ const PRODUCTS = [
     description: "Engineered for heavy-duty operations.",
     image: "/images/product-industrial.jpg",
   },
+  {
+    title: "Self-Priming Pumps",
+    description: "Fast suction for domestic and residential supply.",
+    image: "/images/product-monoblock.jpg",
+  },
+  {
+    title: "Openwell Submersible Pumps",
+    description: "Silent underwater operation for open wells.",
+    image: "/images/product-submersible.jpg",
+  },
+  {
+    title: "Borewell Submersible (V3–V8)",
+    description: "High-head multistage pumping for deep borewells.",
+    image: "/images/product-submersible.jpg",
+  },
+  {
+    title: "Shallow Jet Pumps",
+    description: "High-suction performance for shallow water lines.",
+    image: "/images/product-monoblock.jpg",
+  },
+  {
+    title: "Pressure Booster Pumps",
+    description: "Consistent water pressure for modern buildings.",
+    image: "/images/product-centrifugal.jpg",
+  },
+  {
+    title: "Mixed Flow Pumps",
+    description: "High-discharge water flow for field irrigation.",
+    image: "/images/product-submersible.jpg",
+  },
+  {
+    title: "Vertical Multistage Pumps",
+    description: "Compact high-pressure pumping for tall towers.",
+    image: "/images/product-industrial.jpg",
+  },
+  {
+    title: "Drainage & Dewatering Pumps",
+    description: "Rugged solids handling for wastewater transfer.",
+    image: "/images/product-industrial.jpg",
+  },
+  {
+    title: "Single-Phase Induction Motors",
+    description: "Durable cast-iron motors for domestic use.",
+    image: "/images/product-monoblock.jpg",
+  },
+  {
+    title: "Three-Phase Induction Motors",
+    description: "Heavy-duty motors built for continuous operation.",
+    image: "/images/product-centrifugal.jpg",
+  },
+  {
+    title: "High-Flow Agricultural Pumps",
+    description: "Built for dependable agricultural irrigation.",
+    image: "/images/product-centrifugal.jpg",
+  },
 ];
 
 export default function ProductsSection() {
+  const trackRef = useRef<HTMLDivElement>(null);
+  const [canPrev, setCanPrev] = useState(false);
+  const [canNext, setCanNext] = useState(true);
+  const [visibleCount, setVisibleCount] = useState(4);
+  const [firstVisible, setFirstVisible] = useState(0);
+  const [currentPage, setCurrentPage] = useState(0);
+
+  const updateScrollState = useCallback(() => {
+    const el = trackRef.current;
+    if (!el) return;
+    const { scrollLeft, scrollWidth, clientWidth } = el;
+    const prev = scrollLeft > 4;
+    const next = scrollLeft + clientWidth < scrollWidth - 4;
+    setCanPrev(prev);
+    setCanNext(next);
+
+    const firstCard = el.firstElementChild as HTMLElement | null;
+    if (firstCard) {
+      const cardStep = firstCard.offsetWidth + 20; // gap-5 = 20px
+      const visible = Math.max(1, Math.round(clientWidth / cardStep));
+      const pages = Math.ceil(PRODUCTS.length / visible);
+      const idx = !next
+        ? Math.max(0, PRODUCTS.length - visible)
+        : Math.min(Math.round(scrollLeft / cardStep), PRODUCTS.length - visible);
+      const page = !next
+        ? pages - 1
+        : Math.min(pages - 1, Math.round(scrollLeft / (cardStep * visible)));
+      setVisibleCount(visible);
+      setFirstVisible(idx);
+      setCurrentPage(page);
+    }
+  }, []);
+
+  useEffect(() => {
+    updateScrollState();
+    window.addEventListener("resize", updateScrollState);
+    return () => window.removeEventListener("resize", updateScrollState);
+  }, [updateScrollState]);
+
+  const scrollByPage = (direction: -1 | 1) => {
+    const el = trackRef.current;
+    if (!el) return;
+    const firstCard = el.firstElementChild as HTMLElement | null;
+    const cardStep = firstCard ? firstCard.offsetWidth + 20 : 300;
+    const visible = Math.max(1, Math.round(el.clientWidth / cardStep));
+    el.scrollBy({
+      left: direction * cardStep * visible,
+      behavior: "smooth",
+    });
+  };
+
+  const scrollToPage = (pageIndex: number) => {
+    const el = trackRef.current;
+    if (!el) return;
+    const firstCard = el.firstElementChild as HTMLElement | null;
+    const cardStep = firstCard ? firstCard.offsetWidth + 20 : 300;
+    const visible = Math.max(1, Math.round(el.clientWidth / cardStep));
+    el.scrollTo({
+      left: pageIndex * cardStep * visible,
+      behavior: "smooth",
+    });
+  };
+
+  const pageCount = Math.ceil(PRODUCTS.length / visibleCount);
+  const rangeStart = firstVisible + 1;
+  const rangeEnd = Math.min(firstVisible + visibleCount, PRODUCTS.length);
+
   return (
     <section id="products" className="w-full bg-[#F5F7FA] py-14 lg:py-16">
       <div className="mx-auto max-w-[1280px] px-4 sm:px-6 lg:px-8">
@@ -60,13 +185,19 @@ export default function ProductsSection() {
           </a>
         </div>
 
-        {/* 4 Product Cards */}
-        <div className="mt-8 grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-4">
+        {/* 15-Product Horizontal Slider */}
+        <div
+          ref={trackRef}
+          onScroll={updateScrollState}
+          role="region"
+          aria-label="Product range slider"
+          className="mt-8 flex gap-5 overflow-x-auto scroll-smooth snap-x snap-mandatory pb-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+        >
           {PRODUCTS.map((product) => (
             <a
               key={product.title}
               href="#"
-              className="group flex flex-col overflow-hidden rounded-xl border border-gray-100 bg-white shadow-[0_6px_24px_rgba(13,25,39,0.05)] transition-all duration-200 hover:-translate-y-0.5 hover:shadow-[0_10px_28px_rgba(13,25,39,0.09)]"
+              className="group flex w-full sm:w-[calc(50%-10px)] lg:w-[calc(25%-15px)] shrink-0 snap-start flex-col overflow-hidden rounded-xl border border-gray-100 bg-white shadow-[0_6px_24px_rgba(13,25,39,0.05)] transition-all duration-200 hover:-translate-y-0.5 hover:shadow-[0_10px_28px_rgba(13,25,39,0.09)]"
             >
               {/* Product Image */}
               <div className="relative flex h-[150px] w-full items-center justify-center bg-white p-3">
@@ -100,6 +231,50 @@ export default function ProductsSection() {
               </div>
             </a>
           ))}
+        </div>
+
+        {/* Slider Controls & Indicators */}
+        <div className="mt-5 flex items-center justify-between gap-4">
+          <p className="text-[12px] font-medium text-[#5B6573]">
+            Showing {rangeStart}–{rangeEnd} of {PRODUCTS.length} Products
+          </p>
+
+          <div className="flex items-center gap-1.5">
+            {Array.from({ length: pageCount }).map((_, index) => (
+              <button
+                key={index}
+                type="button"
+                onClick={() => scrollToPage(index)}
+                aria-label={`Show product page ${index + 1}`}
+                className={`h-2 rounded-full transition-all ${
+                  index === currentPage
+                    ? "w-6 bg-[#E30613]"
+                    : "w-2 bg-slate-300 hover:bg-slate-400"
+                }`}
+              />
+            ))}
+          </div>
+
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => scrollByPage(-1)}
+              disabled={!canPrev}
+              aria-label="Previous products"
+              className="flex h-9 w-9 items-center justify-center rounded-full border border-slate-300 bg-white text-[#0D1927] shadow-xs transition-colors hover:border-[#E30613] hover:text-[#E30613] disabled:cursor-not-allowed disabled:opacity-40"
+            >
+              <ChevronLeft className="h-4 w-4" strokeWidth={2.2} />
+            </button>
+            <button
+              type="button"
+              onClick={() => scrollByPage(1)}
+              disabled={!canNext}
+              aria-label="Next products"
+              className="flex h-9 w-9 items-center justify-center rounded-full border border-slate-300 bg-white text-[#0D1927] shadow-xs transition-colors hover:border-[#E30613] hover:text-[#E30613] disabled:cursor-not-allowed disabled:opacity-40"
+            >
+              <ChevronRight className="h-4 w-4" strokeWidth={2.2} />
+            </button>
+          </div>
         </div>
       </div>
     </section>

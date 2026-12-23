@@ -1,5 +1,4 @@
 import Image from "next/image";
-import { ArrowRight } from "lucide-react";
 
 export default function TechnologySection() {
   return (
@@ -32,14 +31,6 @@ export default function TechnologySection() {
               engineering to ensure long life, lower power consumption and
               consistent performance even in tough conditions.
             </p>
-
-            <a
-              href="#"
-              className="mt-6 inline-flex items-center gap-2 rounded-md bg-[#E30613] px-5 py-2.5 text-[13px] font-semibold text-white shadow-sm transition-colors hover:bg-[#c70510]"
-            >
-              <span>Explore Technology</span>
-              <ArrowRight className="h-4 w-4" strokeWidth={2.2} />
-            </a>
           </div>
 
           {/* Right Exploded Diagram (labels already baked into image) */}
