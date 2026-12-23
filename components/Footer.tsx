@@ -17,8 +17,8 @@ const QUICK_LINKS_RIGHT = [
 export default function Footer() {
   return (
     <footer id="contact" className="w-full bg-[#011224] text-white">
-      <div className="mx-auto max-w-[1280px] px-4 sm:px-6 lg:px-8 py-10 lg:py-12">
-        <div className="grid grid-cols-1 gap-8 sm:grid-cols-2 lg:grid-cols-[1.1fr_1.3fr_1.05fr_0.85fr] lg:gap-0">
+      <div className="mx-auto max-w-[1280px] px-4 sm:px-6 lg:px-8 py-9 lg:py-12">
+        <div className="grid grid-cols-1 gap-7 sm:grid-cols-2 lg:grid-cols-[1.1fr_1.3fr_1.05fr_0.85fr] lg:gap-0">
           {/* Column 1: Brand & Tagline */}
           <div className="lg:pr-8">
             <a

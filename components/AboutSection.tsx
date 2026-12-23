@@ -60,9 +60,9 @@ export default function AboutSection() {
 
       {/* Right Content inside 1280px container */}
       <div className="relative z-10 mx-auto max-w-[1280px] px-4 sm:px-6 lg:px-8">
-        <div className="lg:ml-[46%] xl:ml-[47%] flex flex-col gap-8 md:flex-row md:items-center md:justify-between py-2">
+        <div className="lg:ml-[46%] xl:ml-[47%] flex flex-col gap-8 md:flex-row md:items-center md:justify-between lg:gap-6 py-2">
           {/* Center Copy Column */}
-          <div className="max-w-[395px]">
+          <div className="max-w-[395px] lg:max-w-[340px] xl:max-w-[395px]">
             <div className="flex items-center gap-2.5">
               <span
                 aria-hidden="true"

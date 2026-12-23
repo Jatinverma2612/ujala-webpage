@@ -36,7 +36,7 @@ export default function WhyChooseSection() {
       />
 
       <div className="relative z-10 mx-auto max-w-[1280px] px-4 sm:px-6 lg:px-8">
-        <div className="grid grid-cols-1 items-center gap-8 lg:grid-cols-[260px_1fr] lg:gap-10">
+        <div className="grid grid-cols-1 items-center gap-8 lg:grid-cols-[230px_1fr] xl:grid-cols-[260px_1fr] lg:gap-6 xl:gap-10">
           {/* Left Heading */}
           <div>
             <div className="flex items-center gap-2.5">
@@ -60,16 +60,16 @@ export default function WhyChooseSection() {
             {REASONS.map(({ title, subtitle, Icon }) => (
               <div
                 key={title}
-                className="flex flex-col items-center justify-center px-4 py-1 text-center"
+                className="flex flex-col items-center justify-center px-2.5 xl:px-4 py-1 text-center"
               >
                 <Icon
                   className="h-8 w-8 text-white/90 shrink-0"
                   strokeWidth={1.4}
                 />
-                <h3 className="mt-3.5 text-[14px] font-semibold text-white">
+                <h3 className="mt-3.5 text-[13.5px] xl:text-[14px] font-semibold text-white">
                   {title}
                 </h3>
-                <p className="mt-1 text-[12px] text-slate-300/80">
+                <p className="mt-1 text-[11.5px] xl:text-[12px] text-slate-300/80">
                   {subtitle}
                 </p>
               </div>

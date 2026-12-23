@@ -15,7 +15,7 @@ export default function PartnerBanner() {
     >
       {/* Desktop (>= 1024px) background support image positioned so the woman's face sits clearly between left text and right card */}
       <div
-        className="hidden lg:block absolute inset-y-0 left-[5%] xl:left-[15%] w-[680px] xl:w-[840px]"
+        className="hidden lg:block absolute inset-y-0 left-[3%] xl:left-[15%] w-[650px] xl:w-[840px]"
         style={{
           maskImage:
             "linear-gradient(to right, transparent 0%, black 14%, black 86%, transparent 100%)",

@@ -99,35 +99,41 @@ export default function ProductsSection() {
     setCanPrev(prev);
     setCanNext(next);
 
+    const vw = window.innerWidth;
+    const visible = vw >= 1024 ? 4 : vw >= 640 ? 2 : 1;
+    const pages = Math.ceil(PRODUCTS.length / visible);
     const firstCard = el.firstElementChild as HTMLElement | null;
-    if (firstCard) {
-      const cardStep = firstCard.offsetWidth + 20; // gap-5 = 20px
-      const visible = Math.max(1, Math.round(clientWidth / cardStep));
-      const pages = Math.ceil(PRODUCTS.length / visible);
-      const idx = !next
-        ? Math.max(0, PRODUCTS.length - visible)
-        : Math.min(Math.round(scrollLeft / cardStep), PRODUCTS.length - visible);
-      const page = !next
-        ? pages - 1
-        : Math.min(pages - 1, Math.round(scrollLeft / (cardStep * visible)));
-      setVisibleCount(visible);
-      setFirstVisible(idx);
-      setCurrentPage(page);
-    }
+    const cardStep = firstCard ? firstCard.offsetWidth + 20 : clientWidth / visible;
+    const idx = !next
+      ? Math.max(0, PRODUCTS.length - visible)
+      : Math.min(Math.round(scrollLeft / cardStep), PRODUCTS.length - visible);
+    const page = !next
+      ? pages - 1
+      : Math.min(pages - 1, Math.round(scrollLeft / (cardStep * visible)));
+    setVisibleCount(visible);
+    setFirstVisible(idx);
+    setCurrentPage(page);
   }, []);
 
   useEffect(() => {
     updateScrollState();
+    const el = trackRef.current;
+    const ro = el ? new ResizeObserver(() => updateScrollState()) : null;
+    if (el && ro) ro.observe(el);
     window.addEventListener("resize", updateScrollState);
-    return () => window.removeEventListener("resize", updateScrollState);
+    return () => {
+      ro?.disconnect();
+      window.removeEventListener("resize", updateScrollState);
+    };
   }, [updateScrollState]);
 
   const scrollByPage = (direction: -1 | 1) => {
     const el = trackRef.current;
     if (!el) return;
+    const vw = window.innerWidth;
+    const visible = vw >= 1024 ? 4 : vw >= 640 ? 2 : 1;
     const firstCard = el.firstElementChild as HTMLElement | null;
-    const cardStep = firstCard ? firstCard.offsetWidth + 20 : 300;
-    const visible = Math.max(1, Math.round(el.clientWidth / cardStep));
+    const cardStep = firstCard ? firstCard.offsetWidth + 20 : el.clientWidth / visible;
     el.scrollBy({
       left: direction * cardStep * visible,
       behavior: "smooth",
@@ -137,9 +143,10 @@ export default function ProductsSection() {
   const scrollToPage = (pageIndex: number) => {
     const el = trackRef.current;
     if (!el) return;
+    const vw = window.innerWidth;
+    const visible = vw >= 1024 ? 4 : vw >= 640 ? 2 : 1;
     const firstCard = el.firstElementChild as HTMLElement | null;
-    const cardStep = firstCard ? firstCard.offsetWidth + 20 : 300;
-    const visible = Math.max(1, Math.round(el.clientWidth / cardStep));
+    const cardStep = firstCard ? firstCard.offsetWidth + 20 : el.clientWidth / visible;
     el.scrollTo({
       left: pageIndex * cardStep * visible,
       behavior: "smooth",
@@ -239,7 +246,7 @@ export default function ProductsSection() {
             Showing {rangeStart}–{rangeEnd} of {PRODUCTS.length} Products
           </p>
 
-          <div className="flex items-center gap-1.5">
+          <div className="hidden sm:flex items-center gap-1.5">
             {Array.from({ length: pageCount }).map((_, index) => (
               <button
                 key={index}
