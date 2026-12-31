@@ -198,3 +198,62 @@ export async function createProduct(
   const res = await db.collection<ProductDocument>(COLLECTION).insertOne(doc);
   return mapDocToProduct({ ...doc, _id: res.insertedId });
 }
+
+/**
+ * Updates an existing showcase product's title, description, or image.
+ */
+export async function updateProduct(
+  id: string,
+  input: Pick<CreateProductInput, "title" | "shortDescription" | "image">
+): Promise<ShowcaseProduct | null> {
+  if (!ObjectId.isValid(id)) {
+    return null;
+  }
+
+  const db = await getDatabase();
+  const updated = await db
+    .collection<ProductDocument>(COLLECTION)
+    .findOneAndUpdate(
+      { _id: new ObjectId(id) },
+      {
+        $set: {
+          title: input.title,
+          shortDescription: input.shortDescription,
+          image: input.image,
+          updatedAt: new Date(),
+        },
+      },
+      { returnDocument: "after" }
+    );
+
+  return updated ? mapDocToProduct(updated) : null;
+}
+
+/**
+ * Deletes a showcase product by ID and cleans up any unreferenced uploaded image.
+ */
+export async function deleteProduct(id: string): Promise<boolean> {
+  if (!ObjectId.isValid(id)) {
+    return false;
+  }
+
+  const db = await getDatabase();
+  const col = db.collection<ProductDocument>(COLLECTION);
+  const deleted = await col.findOneAndDelete({ _id: new ObjectId(id) });
+  if (!deleted) {
+    return false;
+  }
+
+  const match = /^\/api\/images\/([a-f0-9]{24})$/i.exec(deleted.image || "");
+  if (match) {
+    const stillUsed = await col.countDocuments({ image: deleted.image });
+    if (stillUsed === 0 && ObjectId.isValid(match[1])) {
+      await db
+        .collection("product_images")
+        .deleteOne({ _id: new ObjectId(match[1]) })
+        .catch(() => undefined);
+    }
+  }
+
+  return true;
+}

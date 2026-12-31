@@ -13,6 +13,10 @@ export const metadata: Metadata = {
   title: "Ujala Pumps | Reliable Pumping Solutions for a Brighter Tomorrow",
   description:
     "Reliable. Efficient. Durable. Ujala Pumps are built to deliver superior performance for homes, farms and industries across India.",
+  icons: {
+    icon: "/images/logo.png",
+    apple: "/images/logo.png",
+  },
 };
 
 export default function RootLayout({

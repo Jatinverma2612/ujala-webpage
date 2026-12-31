@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import Image from "next/image";
+import { usePathname } from "next/navigation";
 import { ArrowRight, Menu, X } from "lucide-react";
 import ContactModal from "@/components/ContactModal";
 import type { EnquiryTypeOption } from "@/lib/enquiries";
@@ -22,6 +23,7 @@ const FALLBACK_NAV_LINKS: NavbarLinkItem[] = [
 ];
 
 export default function Header({ navLinks, enquiryTypes }: HeaderProps) {
+  const pathname = usePathname();
   const [mobileOpen, setMobileOpen] = useState(false);
   const [contactOpen, setContactOpen] = useState(false);
 
@@ -32,13 +34,16 @@ export default function Header({ navLinks, enquiryTypes }: HeaderProps) {
   const isExternalHref = (href: string) =>
     href.startsWith("https://") || href.startsWith("http://");
 
+  const resolveHref = (href: string) =>
+    href.startsWith("#") && pathname !== "/" ? `/${href}` : href;
+
   return (
     <>
       <header className="sticky top-0 z-50 w-full border-b border-gray-100 bg-white">
         <div className="mx-auto flex h-[66px] max-w-[1280px] items-center justify-between px-4 sm:px-6 lg:px-8">
           {/* Logo */}
           <a
-            href="#home"
+            href={resolveHref("#home")}
             className="flex h-12 shrink-0 items-center overflow-hidden"
             aria-label="Ujala Pumps Home"
           >
@@ -62,7 +67,7 @@ export default function Header({ navLinks, enquiryTypes }: HeaderProps) {
               return (
                 <a
                   key={item.id}
-                  href={item.href}
+                  href={resolveHref(item.href)}
                   target={external ? "_blank" : undefined}
                   rel={external ? "noopener noreferrer" : undefined}
                   className={`relative whitespace-nowrap py-0.5 text-[13.5px] font-medium transition-colors ${
@@ -122,7 +127,7 @@ export default function Header({ navLinks, enquiryTypes }: HeaderProps) {
                 return (
                   <a
                     key={item.id}
-                    href={item.href}
+                    href={resolveHref(item.href)}
                     target={external ? "_blank" : undefined}
                     rel={external ? "noopener noreferrer" : undefined}
                     onClick={() => setMobileOpen(false)}

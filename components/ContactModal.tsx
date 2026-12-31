@@ -8,6 +8,7 @@ interface ContactModalProps {
   isOpen: boolean;
   onClose: () => void;
   enquiryTypes?: EnquiryTypeOption[];
+  defaultMessage?: string;
 }
 
 const FALLBACK_TYPES = [
@@ -21,6 +22,7 @@ export default function ContactModal({
   isOpen,
   onClose,
   enquiryTypes,
+  defaultMessage = "",
 }: ContactModalProps) {
   const [liveTypes, setLiveTypes] = useState<EnquiryTypeOption[] | undefined>(
     enquiryTypes
@@ -37,7 +39,7 @@ export default function ContactModal({
   const [email, setEmail] = useState("");
   const [city, setCity] = useState("");
   const [enquiryType, setEnquiryType] = useState(typeOptions[0]);
-  const [message, setMessage] = useState("");
+  const [message, setMessage] = useState(defaultMessage);
   const [website, setWebsite] = useState(""); // honeypot field
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");

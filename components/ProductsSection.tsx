@@ -3,14 +3,22 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import Image from "next/image";
 import { ArrowRight, ChevronLeft, ChevronRight } from "lucide-react";
+import ContactModal from "@/components/ContactModal";
 import type { ShowcaseProduct } from "@/lib/default-products";
+import type { EnquiryTypeOption } from "@/lib/enquiries";
 
 interface ProductsSectionProps {
   products: ShowcaseProduct[];
+  enquiryTypes?: EnquiryTypeOption[];
 }
 
-export default function ProductsSection({ products }: ProductsSectionProps) {
+export default function ProductsSection({
+  products,
+  enquiryTypes,
+}: ProductsSectionProps) {
   const trackRef = useRef<HTMLDivElement>(null);
+  const [selectedProduct, setSelectedProduct] =
+    useState<ShowcaseProduct | null>(null);
   const [canPrev, setCanPrev] = useState(false);
   const [canNext, setCanNext] = useState(products.length > 4);
   const [visibleCount, setVisibleCount] = useState(4);
@@ -136,10 +144,11 @@ export default function ProductsSection({ products }: ProductsSectionProps) {
               className="mt-8 flex gap-5 overflow-x-auto scroll-smooth snap-x snap-mandatory pb-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
             >
               {products.map((product) => (
-                <a
+                <button
                   key={product.id}
-                  href="#"
-                  className="group flex w-full sm:w-[calc(50%-10px)] lg:w-[calc(25%-15px)] shrink-0 snap-start flex-col overflow-hidden rounded-xl border border-gray-100 bg-white shadow-[0_6px_24px_rgba(13,25,39,0.05)] transition-all duration-200 hover:-translate-y-0.5 hover:shadow-[0_10px_28px_rgba(13,25,39,0.09)]"
+                  type="button"
+                  onClick={() => setSelectedProduct(product)}
+                  className="group flex w-full sm:w-[calc(50%-10px)] lg:w-[calc(25%-15px)] shrink-0 snap-start cursor-pointer flex-col overflow-hidden rounded-xl border border-gray-100 bg-white text-left shadow-[0_6px_24px_rgba(13,25,39,0.05)] transition-all duration-200 hover:-translate-y-0.5 hover:shadow-[0_10px_28px_rgba(13,25,39,0.09)]"
                 >
                   {/* Product Image */}
                   <div className="relative flex h-[150px] w-full items-center justify-center bg-white p-3">
@@ -154,7 +163,7 @@ export default function ProductsSection({ products }: ProductsSectionProps) {
                   </div>
 
                   {/* Card Body */}
-                  <div className="flex flex-1 items-end justify-between gap-3 bg-[#F9FAFC] px-5 pt-3.5 pb-4 border-t border-gray-100/80">
+                  <div className="flex flex-1 w-full items-end justify-between gap-3 bg-[#F9FAFC] px-5 pt-3.5 pb-4 border-t border-gray-100/80">
                     <div>
                       <h3 className="text-[15px] font-bold text-[#0D1927] leading-snug">
                         {product.title}
@@ -171,7 +180,7 @@ export default function ProductsSection({ products }: ProductsSectionProps) {
                       <ArrowRight className="h-3.5 w-3.5" strokeWidth={2} />
                     </span>
                   </div>
-                </a>
+                </button>
               ))}
             </div>
 
@@ -221,6 +230,18 @@ export default function ProductsSection({ products }: ProductsSectionProps) {
           </>
         )}
       </div>
+
+      <ContactModal
+        key={selectedProduct?.id ?? "closed"}
+        isOpen={Boolean(selectedProduct)}
+        onClose={() => setSelectedProduct(null)}
+        enquiryTypes={enquiryTypes}
+        defaultMessage={
+          selectedProduct
+            ? `I would like to enquire about ${selectedProduct.title}.`
+            : ""
+        }
+      />
     </section>
   );
 }

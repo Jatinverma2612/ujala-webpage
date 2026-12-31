@@ -27,7 +27,7 @@ export default async function Home() {
       <main>
         <Hero />
         <StatsBar />
-        <ProductsSection products={products} />
+        <ProductsSection products={products} enquiryTypes={enquiryTypes} />
         <AboutSection />
         <ApplicationsSection />
         <TechnologySection />

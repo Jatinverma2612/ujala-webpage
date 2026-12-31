@@ -14,9 +14,11 @@ import {
   CheckCircle2,
   Database,
   ImageIcon,
+  Pencil,
   Plus,
   RefreshCw,
   Search,
+  Trash2,
   Upload,
   X,
 } from "lucide-react";
@@ -42,29 +44,39 @@ export default function AddProductPanel({
   const [searchQuery, setSearchQuery] = useState("");
   const [refreshing, setRefreshing] = useState(false);
 
-  // Add Product modal state (Title, Description, Image only)
+  // Add / Edit Product modal state (Title, Description, Image only)
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [modalOpen, setModalOpen] = useState(false);
+  const [editingProduct, setEditingProduct] = useState<ShowcaseProduct | null>(
+    null
+  );
   const [title, setTitle] = useState("");
   const [shortDescription, setShortDescription] = useState("");
   const [image, setImage] = useState("");
   const [uploadingImage, setUploadingImage] = useState(false);
   const [previewFailed, setPreviewFailed] = useState(false);
 
+  // Delete confirmation modal state
+  const [deletingProduct, setDeletingProduct] =
+    useState<ShowcaseProduct | null>(null);
+  const [deletingBusy, setDeletingBusy] = useState(false);
+
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
 
   useEffect(() => {
-    if (!modalOpen) return;
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape") {
+      if (e.key !== "Escape") return;
+      if (deletingProduct) {
+        setDeletingProduct(null);
+      } else if (modalOpen) {
         setModalOpen(false);
       }
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [modalOpen]);
+  }, [modalOpen, deletingProduct]);
 
   const filteredProducts = useMemo(() => {
     const query = searchQuery.trim().toLowerCase();
@@ -104,6 +116,20 @@ export default function AddProductPanel({
   };
 
   const openAddModal = () => {
+    setEditingProduct(null);
+    setTitle("");
+    setShortDescription("");
+    setImage("");
+    setError("");
+    setPreviewFailed(false);
+    setModalOpen(true);
+  };
+
+  const openEditModal = (product: ShowcaseProduct) => {
+    setEditingProduct(product);
+    setTitle(product.title);
+    setShortDescription(product.shortDescription);
+    setImage(product.image);
     setError("");
     setPreviewFailed(false);
     setModalOpen(true);
@@ -159,8 +185,14 @@ export default function AddProductPanel({
     setSuccess("");
 
     try {
-      const res = await fetch("/api/admin/products", {
-        method: "POST",
+      const isEdit = Boolean(editingProduct);
+      const url = editingProduct
+        ? `/api/admin/products/${editingProduct.id}`
+        : "/api/admin/products";
+      const method = isEdit ? "PATCH" : "POST";
+
+      const res = await fetch(url, {
+        method,
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           title,
@@ -169,29 +201,83 @@ export default function AddProductPanel({
         }),
       });
 
+      if (res.status === 401) {
+        router.replace("/admin/login");
+        router.refresh();
+        return;
+      }
+
       const data = (await res.json()) as {
         error?: string;
         product?: ShowcaseProduct;
       };
 
       if (!res.ok || !data.product) {
-        setError(data.error || "Failed to add product.");
+        setError(
+          data.error ||
+            (isEdit ? "Failed to update product." : "Failed to add product.")
+        );
         setSubmitting(false);
         return;
       }
 
-      setProducts((prev) => [data.product!, ...prev]);
+      if (isEdit && editingProduct) {
+        setProducts((prev) =>
+          prev.map((item) =>
+            item.id === editingProduct.id ? data.product! : item
+          )
+        );
+        setSuccess(`Updated "${data.product.title}".`);
+      } else {
+        setProducts((prev) => [data.product!, ...prev]);
+        setSuccess(`Added "${data.product.title}".`);
+      }
+
+      setEditingProduct(null);
       setTitle("");
       setShortDescription("");
       setImage("");
       setPreviewFailed(false);
       setModalOpen(false);
-      setSuccess(`Added "${data.product.title}".`);
       router.refresh();
     } catch {
       setError("Network error while saving product.");
     } finally {
       setSubmitting(false);
+    }
+  };
+
+  const handleDeleteProduct = async () => {
+    if (!deletingProduct) return;
+    setDeletingBusy(true);
+    setError("");
+    setSuccess("");
+    try {
+      const res = await fetch(`/api/admin/products/${deletingProduct.id}`, {
+        method: "DELETE",
+      });
+      if (res.status === 401) {
+        router.replace("/admin/login");
+        router.refresh();
+        return;
+      }
+      const data = (await res.json()) as { error?: string };
+      if (!res.ok) {
+        setError(data.error || "Failed to delete product.");
+        setDeletingBusy(false);
+        return;
+      }
+
+      setProducts((prev) =>
+        prev.filter((item) => item.id !== deletingProduct.id)
+      );
+      setSuccess(`Deleted "${deletingProduct.title}".`);
+      setDeletingProduct(null);
+      router.refresh();
+    } catch {
+      setError("Network error while deleting product.");
+    } finally {
+      setDeletingBusy(false);
     }
   };
 
@@ -318,13 +404,14 @@ export default function AddProductPanel({
                 <th className="w-24 px-4 py-3.5">Image</th>
                 <th className="px-4 py-3.5">Product Title</th>
                 <th className="px-4 py-3.5">Description</th>
+                <th className="w-28 px-4 py-3.5 text-center">Action</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-gray-100 text-[13.5px] text-slate-700">
               {filteredProducts.length === 0 ? (
                 <tr>
                   <td
-                    colSpan={4}
+                    colSpan={5}
                     className="px-4 py-12 text-center text-[13.5px] text-slate-500"
                   >
                     {products.length === 0 ? (
@@ -373,6 +460,26 @@ export default function AddProductPanel({
                         {product.shortDescription}
                       </p>
                     </td>
+                    <td className="px-4 py-3.5">
+                      <div className="flex items-center justify-center gap-2">
+                        <button
+                          type="button"
+                          onClick={() => openEditModal(product)}
+                          aria-label={`Edit ${product.title}`}
+                          className="inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-md border border-sky-200 text-sky-600 transition-colors hover:bg-sky-50"
+                        >
+                          <Pencil className="h-4 w-4" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setDeletingProduct(product)}
+                          aria-label={`Delete ${product.title}`}
+                          className="inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-md border border-red-200 text-[#E30613] transition-colors hover:bg-red-50"
+                        >
+                          <Trash2 className="h-4 w-4" />
+                        </button>
+                      </div>
+                    </td>
                   </tr>
                 ))
               )}
@@ -399,10 +506,12 @@ export default function AddProductPanel({
                   id="add-product-modal-title"
                   className="text-[18px] font-bold text-[#0F172A]"
                 >
-                  Add Product
+                  {editingProduct ? "Edit Product" : "Add Product"}
                 </h2>
                 <p className="mt-0.5 text-[12.5px] text-slate-500">
-                  Add a showcase pump to the storefront slider.
+                  {editingProduct
+                    ? "Update showcase pump details shown on the storefront."
+                    : "Add a showcase pump to the storefront slider."}
                 </p>
               </div>
               <button
@@ -559,10 +668,62 @@ export default function AddProductPanel({
                   className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg bg-[#E30613] px-4 py-2 text-[13px] font-semibold text-white hover:bg-[#c70510] disabled:cursor-not-allowed disabled:opacity-50"
                 >
                   <Plus className="h-4 w-4" />
-                  <span>{submitting ? "Saving..." : "Save Product"}</span>
+                  <span>
+                    {submitting
+                      ? "Saving..."
+                      : editingProduct
+                        ? "Update Product"
+                        : "Save Product"}
+                  </span>
                 </button>
               </div>
             </form>
+          </div>
+        </div>
+      )}
+
+      {/* Delete Product Confirmation Modal */}
+      {deletingProduct && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="delete-product-title"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setDeletingProduct(null);
+          }}
+        >
+          <div className="w-full max-w-[400px] rounded-xl bg-white p-6 shadow-xl">
+            <h2
+              id="delete-product-title"
+              className="text-[17px] font-bold text-[#0F172A]"
+            >
+              Delete Product
+            </h2>
+            <p className="mt-2 text-[13px] leading-relaxed text-slate-600">
+              Are you sure you want to remove{" "}
+              <span className="font-semibold text-[#0F172A]">
+                {deletingProduct.title}
+              </span>
+              ? This will remove it from the storefront immediately.
+            </p>
+            <div className="mt-5 flex justify-end gap-2.5">
+              <button
+                type="button"
+                onClick={() => setDeletingProduct(null)}
+                className="cursor-pointer rounded-lg border border-gray-300 bg-white px-4 py-2 text-[13px] font-medium text-slate-700 hover:bg-gray-50"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={handleDeleteProduct}
+                disabled={deletingBusy}
+                className="cursor-pointer rounded-lg bg-[#E30613] px-4 py-2 text-[13px] font-semibold text-white hover:bg-[#c70510] disabled:opacity-50"
+              >
+                {deletingBusy ? "Deleting..." : "Delete"}
+              </button>
+            </div>
           </div>
         </div>
       )}

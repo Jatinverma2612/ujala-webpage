@@ -7,17 +7,20 @@ import {
   CheckCircle2,
   Database,
   Eye,
+  EyeOff,
   Mail,
   Pencil,
   Plus,
   RefreshCw,
   Search,
+  Send,
   Settings2,
   Trash2,
   X,
 } from "lucide-react";
 import AdminShell from "@/components/admin/AdminShell";
 import type {
+  EmailSettingsSafe,
   EnquiryItem,
   EnquiryStatus,
   EnquiryTypeOption,
@@ -26,10 +29,10 @@ import type {
 interface EnquiriesPanelProps {
   initialEnquiries: EnquiryItem[];
   initialTypes: EnquiryTypeOption[];
-  initialNotificationEmail: string;
+  initialEmailSettings: EmailSettingsSafe;
+  initialAlertsReady: boolean;
   dbConfigured: boolean;
   dbError?: string;
-  mailerConfigured: boolean;
 }
 
 const STATUS_LABELS: Record<EnquiryStatus, string> = {
@@ -47,21 +50,40 @@ const STATUS_BADGES: Record<EnquiryStatus, string> = {
 export default function EnquiriesPanel({
   initialEnquiries,
   initialTypes,
-  initialNotificationEmail,
+  initialEmailSettings,
+  initialAlertsReady,
   dbConfigured,
   dbError,
-  mailerConfigured,
 }: EnquiriesPanelProps) {
   const router = useRouter();
   const [enquiries, setEnquiries] = useState<EnquiryItem[]>(initialEnquiries);
   const [enquiryTypes, setEnquiryTypes] =
     useState<EnquiryTypeOption[]>(initialTypes);
 
-  // Receiver Email setting
-  const [notificationEmail, setNotificationEmail] = useState(
-    initialNotificationEmail
+  // Email settings modal state
+  const [emailSettings, setEmailSettings] =
+    useState<EmailSettingsSafe>(initialEmailSettings);
+  const [alertsReady, setAlertsReady] = useState(initialAlertsReady);
+  const [emailModalOpen, setEmailModalOpen] = useState(false);
+  const [receiverEmail, setReceiverEmail] = useState(
+    initialEmailSettings.receiverEmail
   );
+  const [senderEmail, setSenderEmail] = useState(
+    initialEmailSettings.senderEmail
+  );
+  const [sameAsReceiver, setSameAsReceiver] = useState(
+    !initialEmailSettings.senderEmail ||
+      initialEmailSettings.senderEmail === initialEmailSettings.receiverEmail
+  );
+  const [appPassword, setAppPassword] = useState("");
+  const [showAppPassword, setShowAppPassword] = useState(false);
+  const [showAdvancedSmtp, setShowAdvancedSmtp] = useState(false);
+  const [smtpHost, setSmtpHost] = useState(initialEmailSettings.smtpHost);
+  const [smtpPort, setSmtpPort] = useState(initialEmailSettings.smtpPort);
   const [savingEmail, setSavingEmail] = useState(false);
+  const [testingEmail, setTestingEmail] = useState(false);
+  const [emailModalError, setEmailModalError] = useState("");
+  const [emailModalSuccess, setEmailModalSuccess] = useState("");
 
   // Filters
   const [selectedType, setSelectedType] = useState("all");
@@ -102,13 +124,15 @@ export default function EnquiriesPanel({
         setDeletingEnquiry(null);
       } else if (viewingEnquiry) {
         setViewingEnquiry(null);
+      } else if (emailModalOpen) {
+        setEmailModalOpen(false);
       } else if (typesModalOpen) {
         setTypesModalOpen(false);
       }
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [deletingEnquiry, viewingEnquiry, typesModalOpen]);
+  }, [deletingEnquiry, viewingEnquiry, emailModalOpen, typesModalOpen]);
 
   const filterTypeOptions = useMemo(() => {
     const set = new Set<string>();
@@ -418,38 +442,152 @@ export default function EnquiriesPanel({
     }
   };
 
-  const handleSaveNotificationEmail = async (e: FormEvent<HTMLFormElement>) => {
-    e.preventDefault();
+  const openEmailSettingsModal = () => {
+    setReceiverEmail(emailSettings.receiverEmail);
+    setSenderEmail(emailSettings.senderEmail);
+    setSameAsReceiver(
+      !emailSettings.senderEmail ||
+        emailSettings.senderEmail === emailSettings.receiverEmail
+    );
+    setAppPassword("");
+    setShowAppPassword(false);
+    setSmtpHost(emailSettings.smtpHost || "smtp.gmail.com");
+    setSmtpPort(emailSettings.smtpPort || 465);
+    setEmailModalError("");
+    setEmailModalSuccess("");
+    setEmailModalOpen(true);
+  };
+
+  const persistEmailSettings = async (): Promise<boolean> => {
     setSavingEmail(true);
-    setError("");
-    setSuccess("");
+    setEmailModalError("");
+    setEmailModalSuccess("");
+    const effectiveSender = sameAsReceiver ? receiverEmail : senderEmail;
     try {
       const res = await fetch("/api/admin/enquiry-settings", {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ notificationEmail }),
+        body: JSON.stringify({
+          receiverEmail,
+          senderEmail: effectiveSender,
+          smtpHost,
+          smtpPort,
+          appPassword,
+        }),
+      });
+      if (res.status === 401) {
+        handleAuthRedirect();
+        return false;
+      }
+      const data = (await res.json()) as {
+        settings?: EmailSettingsSafe;
+        alertsReady?: boolean;
+        error?: string;
+      };
+      if (!res.ok || !data.settings) {
+        setEmailModalError(data.error || "Failed to save email settings.");
+        return false;
+      }
+      setEmailSettings(data.settings);
+      setAlertsReady(Boolean(data.alertsReady));
+      setAppPassword("");
+      setSenderEmail(data.settings.senderEmail);
+      setEmailModalSuccess("Email settings saved.");
+      router.refresh();
+      return true;
+    } catch {
+      setEmailModalError("Network error while saving email settings.");
+      return false;
+    } finally {
+      setSavingEmail(false);
+    }
+  };
+
+  const handleSaveEmailSettings = async (e: FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    const ok = await persistEmailSettings();
+    if (ok) {
+      setEmailModalOpen(false);
+      setSuccess("Email notification settings updated.");
+    }
+  };
+
+  const handleSendTestEmail = async (saveFirst: boolean) => {
+    if (saveFirst) {
+      const saved = await persistEmailSettings();
+      if (!saved) return;
+    }
+
+    setTestingEmail(true);
+    if (saveFirst) {
+      setEmailModalError("");
+      setEmailModalSuccess("");
+    } else {
+      setError("");
+      setSuccess("");
+    }
+
+    try {
+      const res = await fetch("/api/admin/enquiry-settings", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "test" }),
       });
       if (res.status === 401) {
         handleAuthRedirect();
         return;
       }
       const data = (await res.json()) as {
-        notificationEmail?: string;
+        receiverEmail?: string;
         error?: string;
       };
       if (!res.ok) {
-        setError(data.error || "Failed to save receiver email.");
+        const msg = data.error || "Could not send test email.";
+        if (saveFirst) setEmailModalError(msg);
+        else setError(msg);
         return;
       }
-      setNotificationEmail(data.notificationEmail ?? "");
-      setSuccess(
-        data.notificationEmail
-          ? `Enquiry email alerts will be sent to ${data.notificationEmail}.`
-          : "Receiver email cleared."
-      );
-      router.refresh();
+      const msg = `Test email sent to ${data.receiverEmail || emailSettings.receiverEmail}.`;
+      if (saveFirst) setEmailModalSuccess(msg);
+      else setSuccess(msg);
     } catch {
-      setError("Network error while saving receiver email.");
+      const msg = "Network error while sending test email.";
+      if (saveFirst) setEmailModalError(msg);
+      else setError(msg);
+    } finally {
+      setTestingEmail(false);
+    }
+  };
+
+  const handleClearSavedPassword = async () => {
+    setSavingEmail(true);
+    setEmailModalError("");
+    try {
+      const res = await fetch("/api/admin/enquiry-settings", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          receiverEmail,
+          senderEmail: sameAsReceiver ? receiverEmail : senderEmail,
+          smtpHost,
+          smtpPort,
+          clearAppPassword: true,
+        }),
+      });
+      const data = (await res.json()) as {
+        settings?: EmailSettingsSafe;
+        alertsReady?: boolean;
+        error?: string;
+      };
+      if (!res.ok || !data.settings) {
+        setEmailModalError(data.error || "Could not clear password.");
+        return;
+      }
+      setEmailSettings(data.settings);
+      setAlertsReady(Boolean(data.alertsReady));
+      setEmailModalSuccess("Saved App Password cleared.");
+    } catch {
+      setEmailModalError("Network error while clearing password.");
     } finally {
       setSavingEmail(false);
     }
@@ -504,47 +642,54 @@ export default function EnquiriesPanel({
         </div>
       )}
 
-      {/* Receiver Email Settings Card */}
-      <form
-        onSubmit={handleSaveNotificationEmail}
-        className="mt-5 flex flex-col gap-3 rounded-lg border border-gray-200 bg-white p-4 sm:flex-row sm:items-center sm:justify-between"
-      >
+      {/* Owner Email Alerts Summary Card */}
+      <div className="mt-5 flex flex-col gap-3 rounded-lg border border-gray-200 bg-white p-4 sm:flex-row sm:items-center sm:justify-between">
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-2">
-            <label
-              htmlFor="owner-receiver-email"
-              className="text-[13.5px] font-semibold text-[#0F172A]"
-            >
-              Enquiry Receiver Email (Owner Gmail)
-            </label>
-            {mailerConfigured && notificationEmail && (
+            <span className="text-[13.5px] font-semibold text-[#0F172A]">
+              Owner Email Notifications
+            </span>
+            {alertsReady ? (
               <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2.5 py-0.5 text-[11px] font-medium text-emerald-700">
                 <Mail className="h-3 w-3" />
                 Alerts Active
               </span>
+            ) : (
+              <span className="inline-flex items-center rounded-full bg-slate-100 px-2.5 py-0.5 text-[11px] font-medium text-slate-600">
+                Setup Required
+              </span>
             )}
           </div>
+          <p className="mt-0.5 text-[12.5px] text-slate-500">
+            {emailSettings.receiverEmail
+              ? `Enquiries notify: ${emailSettings.receiverEmail}`
+              : "Set the owner's Gmail and App Password to receive instant alerts."}
+          </p>
         </div>
 
-        <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row sm:items-center">
-          <input
-            id="owner-receiver-email"
-            type="email"
-            maxLength={120}
-            value={notificationEmail}
-            onChange={(e) => setNotificationEmail(e.target.value)}
-            placeholder="owner@gmail.com"
-            className="w-full rounded-lg border border-gray-300 px-3.5 py-2 text-[13px] text-[#0F172A] placeholder:text-slate-400 focus:border-[#0B1A2E] focus:outline-none sm:w-[250px]"
-          />
+        <div className="flex flex-wrap items-center gap-2">
+          {alertsReady && (
+            <button
+              type="button"
+              onClick={() => handleSendTestEmail(false)}
+              disabled={testingEmail}
+              className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-lg border border-gray-300 bg-white px-3.5 text-[13px] font-medium text-[#0F172A] transition-colors hover:bg-gray-50 disabled:opacity-50"
+            >
+              <Send className="h-3.5 w-3.5 text-[#E30613]" />
+              <span>{testingEmail ? "Sending..." : "Send Test Email"}</span>
+            </button>
+          )}
           <button
-            type="submit"
-            disabled={savingEmail || !dbConfigured}
-            className="inline-flex h-9 shrink-0 cursor-pointer items-center justify-center rounded-lg bg-[#E30613] px-4 text-[13px] font-semibold text-white transition-colors hover:bg-[#c70510] disabled:cursor-not-allowed disabled:opacity-50"
+            type="button"
+            onClick={openEmailSettingsModal}
+            disabled={!dbConfigured}
+            className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-lg bg-[#E30613] px-4 text-[13px] font-semibold text-white transition-colors hover:bg-[#c70510] disabled:cursor-not-allowed disabled:opacity-50"
           >
-            {savingEmail ? "Saving..." : "Save Email"}
+            <Mail className="h-4 w-4" />
+            <span>Email Settings</span>
           </button>
         </div>
-      </form>
+      </div>
 
       {dbError && (
         <div
@@ -1149,6 +1294,280 @@ export default function EnquiriesPanel({
                 ))
               )}
             </div>
+          </div>
+        </div>
+      )}
+
+      {/* Email Notification Settings Modal */}
+      {emailModalOpen && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="email-settings-title"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setEmailModalOpen(false);
+          }}
+        >
+          <div className="max-h-[92vh] w-full max-w-[540px] overflow-y-auto rounded-xl bg-white p-6 shadow-xl">
+            <div className="flex items-center justify-between border-b border-gray-100 pb-4">
+              <div>
+                <h2
+                  id="email-settings-title"
+                  className="text-[18px] font-bold text-[#0F172A]"
+                >
+                  Gmail Notification Setup
+                </h2>
+                <p className="mt-0.5 text-[12.5px] text-slate-500">
+                  Configure the client&apos;s Gmail account to receive website
+                  enquiries automatically.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setEmailModalOpen(false)}
+                aria-label="Close modal"
+                className="cursor-pointer rounded-lg p-1.5 text-slate-400 hover:bg-gray-100 hover:text-slate-600"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+
+            {emailModalError && (
+              <div
+                role="alert"
+                className="mt-4 rounded-lg border border-red-200 bg-red-50 px-3.5 py-2.5 text-[12.5px] font-medium text-[#E30613]"
+              >
+                {emailModalError}
+              </div>
+            )}
+
+            {emailModalSuccess && (
+              <div
+                role="status"
+                className="mt-4 flex items-center gap-2 rounded-lg border border-emerald-200 bg-emerald-50 px-3.5 py-2.5 text-[12.5px] font-medium text-emerald-800"
+              >
+                <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600" />
+                <span>{emailModalSuccess}</span>
+              </div>
+            )}
+
+            <form onSubmit={handleSaveEmailSettings} className="mt-4 space-y-4">
+              <div>
+                <label
+                  htmlFor="modal-receiver-email"
+                  className="block text-[13px] font-medium text-[#0F172A]"
+                >
+                  Receiver Gmail (Where enquiries will arrive){" "}
+                  <span className="text-[#E30613]">*</span>
+                </label>
+                <input
+                  id="modal-receiver-email"
+                  type="email"
+                  required
+                  maxLength={120}
+                  value={receiverEmail}
+                  onChange={(e) => {
+                    const val = e.target.value;
+                    setReceiverEmail(val);
+                    if (sameAsReceiver) setSenderEmail(val);
+                  }}
+                  placeholder="clientname@gmail.com"
+                  className="mt-1.5 w-full rounded-lg border border-gray-300 px-3.5 py-2 text-[13.5px] text-[#0F172A] placeholder:text-slate-400 focus:border-[#0B1A2E] focus:outline-none"
+                />
+              </div>
+
+              <div>
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <label
+                    htmlFor="modal-sender-email"
+                    className="block text-[13px] font-medium text-[#0F172A]"
+                  >
+                    Sender Gmail (Account that sends the email){" "}
+                    <span className="text-[#E30613]">*</span>
+                  </label>
+                  <label className="inline-flex cursor-pointer items-center gap-1.5 text-[12px] text-slate-600">
+                    <input
+                      type="checkbox"
+                      checked={sameAsReceiver}
+                      onChange={(e) => {
+                        const checked = e.target.checked;
+                        setSameAsReceiver(checked);
+                        if (checked) setSenderEmail(receiverEmail);
+                      }}
+                      className="h-3.5 w-3.5 accent-[#E30613]"
+                    />
+                    <span>Same as Receiver Gmail</span>
+                  </label>
+                </div>
+                <input
+                  id="modal-sender-email"
+                  type="email"
+                  required
+                  maxLength={120}
+                  disabled={sameAsReceiver}
+                  value={sameAsReceiver ? receiverEmail : senderEmail}
+                  onChange={(e) => setSenderEmail(e.target.value)}
+                  placeholder="clientname@gmail.com"
+                  className="mt-1.5 w-full rounded-lg border border-gray-300 px-3.5 py-2 text-[13.5px] text-[#0F172A] placeholder:text-slate-400 focus:border-[#0B1A2E] focus:outline-none disabled:bg-gray-100 disabled:text-slate-500"
+                />
+              </div>
+
+              <div>
+                <div className="flex items-center justify-between">
+                  <label
+                    htmlFor="modal-app-password"
+                    className="block text-[13px] font-medium text-[#0F172A]"
+                  >
+                    Google App Password (16-digit){" "}
+                    {!emailSettings.hasAppPassword && (
+                      <span className="text-[#E30613]">*</span>
+                    )}
+                  </label>
+                  {emailSettings.hasAppPassword && (
+                    <button
+                      type="button"
+                      onClick={handleClearSavedPassword}
+                      className="cursor-pointer text-[11.5px] font-medium text-[#E30613] hover:underline"
+                    >
+                      Clear saved password
+                    </button>
+                  )}
+                </div>
+                <div className="relative mt-1.5">
+                  <input
+                    id="modal-app-password"
+                    type={showAppPassword ? "text" : "password"}
+                    required={!emailSettings.hasAppPassword}
+                    maxLength={128}
+                    value={appPassword}
+                    onChange={(e) => setAppPassword(e.target.value)}
+                    placeholder={
+                      emailSettings.hasAppPassword
+                        ? "Saved securely (leave blank to keep existing)"
+                        : "xxxx xxxx xxxx xxxx"
+                    }
+                    className="w-full rounded-lg border border-gray-300 py-2 pl-3.5 pr-10 text-[13.5px] text-[#0F172A] placeholder:text-slate-400 focus:border-[#0B1A2E] focus:outline-none"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowAppPassword((prev) => !prev)}
+                    aria-label={
+                      showAppPassword ? "Hide password" : "Show password"
+                    }
+                    className="absolute right-2.5 top-1/2 -translate-y-1/2 cursor-pointer p-1 text-slate-400 hover:text-slate-600"
+                  >
+                    {showAppPassword ? (
+                      <EyeOff className="h-4 w-4" />
+                    ) : (
+                      <Eye className="h-4 w-4" />
+                    )}
+                  </button>
+                </div>
+              </div>
+
+              {/* 3-Step Google App Password Guide */}
+              <div className="rounded-lg border border-slate-200 bg-slate-50 p-3.5 text-[12px] leading-relaxed text-slate-600">
+                <p className="font-semibold text-[#0F172A]">
+                  How to get your 16-digit Google App Password:
+                </p>
+                <ol className="mt-1 list-decimal space-y-0.5 pl-4">
+                  <li>
+                    Open your Google Account &rarr; <strong>Security</strong>{" "}
+                    &rarr; turn on <strong>2-Step Verification</strong>.
+                  </li>
+                  <li>
+                    Search <strong>App passwords</strong> in Google Account
+                    search bar.
+                  </li>
+                  <li>
+                    Create an app password (e.g. <em>Ujala Website</em>) and
+                    paste the 16-character code above.
+                  </li>
+                </ol>
+              </div>
+
+              {/* Optional Advanced SMTP Settings */}
+              <div>
+                <button
+                  type="button"
+                  onClick={() => setShowAdvancedSmtp((prev) => !prev)}
+                  className="cursor-pointer text-[12px] font-medium text-slate-500 hover:text-[#0F172A]"
+                >
+                  {showAdvancedSmtp
+                    ? "Hide Advanced SMTP Settings"
+                    : "Advanced SMTP Settings (default: Gmail)"}
+                </button>
+                {showAdvancedSmtp && (
+                  <div className="mt-2.5 grid grid-cols-1 gap-3 sm:grid-cols-3">
+                    <div className="sm:col-span-2">
+                      <label
+                        htmlFor="modal-smtp-host"
+                        className="block text-[12px] font-medium text-slate-700"
+                      >
+                        SMTP Host
+                      </label>
+                      <input
+                        id="modal-smtp-host"
+                        type="text"
+                        value={smtpHost}
+                        onChange={(e) => setSmtpHost(e.target.value)}
+                        className="mt-1 w-full rounded-lg border border-gray-300 px-3 py-1.5 text-[13px] text-[#0F172A] focus:border-[#0B1A2E] focus:outline-none"
+                      />
+                    </div>
+                    <div>
+                      <label
+                        htmlFor="modal-smtp-port"
+                        className="block text-[12px] font-medium text-slate-700"
+                      >
+                        SMTP Port
+                      </label>
+                      <input
+                        id="modal-smtp-port"
+                        type="number"
+                        min={1}
+                        max={65535}
+                        value={smtpPort}
+                        onChange={(e) =>
+                          setSmtpPort(
+                            Number.parseInt(e.target.value || "465", 10)
+                          )
+                        }
+                        className="mt-1 w-full rounded-lg border border-gray-300 px-3 py-1.5 text-[13px] text-[#0F172A] focus:border-[#0B1A2E] focus:outline-none"
+                      />
+                    </div>
+                  </div>
+                )}
+              </div>
+
+              <div className="flex flex-wrap items-center justify-end gap-2.5 border-t border-gray-100 pt-4">
+                <button
+                  type="button"
+                  onClick={() => setEmailModalOpen(false)}
+                  className="cursor-pointer rounded-lg border border-gray-300 bg-white px-4 py-2 text-[13px] font-medium text-slate-700 hover:bg-gray-50"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleSendTestEmail(true)}
+                  disabled={savingEmail || testingEmail || !dbConfigured}
+                  className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-[#0B1A2E] bg-white px-4 py-2 text-[13px] font-semibold text-[#0B1A2E] hover:bg-slate-50 disabled:opacity-50"
+                >
+                  <Send className="h-3.5 w-3.5" />
+                  <span>
+                    {testingEmail ? "Sending Test..." : "Save & Send Test"}
+                  </span>
+                </button>
+                <button
+                  type="submit"
+                  disabled={savingEmail || testingEmail || !dbConfigured}
+                  className="cursor-pointer rounded-lg bg-[#E30613] px-4 py-2 text-[13px] font-semibold text-white hover:bg-[#c70510] disabled:opacity-50"
+                >
+                  {savingEmail ? "Saving..." : "Save Settings"}
+                </button>
+              </div>
+            </form>
           </div>
         </div>
       )}

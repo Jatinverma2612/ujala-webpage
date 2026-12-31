@@ -1,4 +1,5 @@
 import { ObjectId } from "mongodb";
+import { decryptSecret, encryptSecret } from "@/lib/crypto";
 import { getDatabase, getMongoClientPromise } from "@/lib/mongodb";
 
 const ENQUIRIES_COLLECTION = "enquiries";
@@ -65,8 +66,39 @@ interface EnquirySettingDocument {
   _id?: ObjectId;
   key: string;
   email?: string;
+  receiverEmail?: string;
+  senderEmail?: string;
+  smtpHost?: string;
+  smtpPort?: number;
+  encryptedAppPassword?: string;
   value?: boolean;
   updatedAt: Date;
+}
+
+export interface EmailSettingsSafe {
+  receiverEmail: string;
+  senderEmail: string;
+  smtpHost: string;
+  smtpPort: number;
+  hasAppPassword: boolean;
+}
+
+export interface EffectiveMailerSettings {
+  receiverEmail: string;
+  senderEmail: string;
+  smtpHost: string;
+  smtpPort: number;
+  appPassword: string;
+  from: string;
+}
+
+export interface SaveEmailSettingsInput {
+  receiverEmail: string;
+  senderEmail: string;
+  smtpHost?: string;
+  smtpPort?: number;
+  appPassword?: string;
+  clearAppPassword?: boolean;
 }
 
 export interface CreateEnquiryInput {
@@ -299,45 +331,250 @@ export async function getAllEnquiryTypesAdmin(): Promise<{
   }
 }
 
-export async function getNotificationEmailSetting(): Promise<string> {
+export async function getEmailSettingsSafe(): Promise<EmailSettingsSafe> {
+  const defaults: EmailSettingsSafe = {
+    receiverEmail: "",
+    senderEmail: "",
+    smtpHost: "smtp.gmail.com",
+    smtpPort: 465,
+    hasAppPassword: false,
+  };
+
   if (!getMongoClientPromise()) {
-    return "";
+    return defaults;
   }
+
   try {
     const db = await getDatabase();
-    const doc = await db
-      .collection<EnquirySettingDocument>(SETTINGS_COLLECTION)
-      .findOne({ key: "notification_email" });
-    return typeof doc?.email === "string" ? doc.email : "";
+    const col = db.collection<EnquirySettingDocument>(SETTINGS_COLLECTION);
+    const [configDoc, legacyDoc] = await Promise.all([
+      col.findOne({ key: "email_config" }),
+      col.findOne({ key: "notification_email" }),
+    ]);
+
+    const legacyEmail =
+      typeof legacyDoc?.email === "string" ? legacyDoc.email : "";
+
+    if (!configDoc) {
+      return {
+        ...defaults,
+        receiverEmail: legacyEmail,
+      };
+    }
+
+    return {
+      receiverEmail:
+        typeof configDoc.receiverEmail === "string"
+          ? configDoc.receiverEmail
+          : legacyEmail,
+      senderEmail:
+        typeof configDoc.senderEmail === "string" ? configDoc.senderEmail : "",
+      smtpHost:
+        typeof configDoc.smtpHost === "string" && configDoc.smtpHost
+          ? configDoc.smtpHost
+          : "smtp.gmail.com",
+      smtpPort:
+        typeof configDoc.smtpPort === "number" && configDoc.smtpPort > 0
+          ? configDoc.smtpPort
+          : 465,
+      hasAppPassword: Boolean(configDoc.encryptedAppPassword),
+    };
   } catch {
-    return "";
+    return defaults;
   }
 }
 
-export async function getEffectiveOwnerEmail(): Promise<string> {
-  const fromDb = await getNotificationEmailSetting();
-  if (fromDb) return fromDb;
-  return process.env.OWNER_NOTIFICATION_EMAIL?.trim() || "";
+export async function getEffectiveMailerSettings(): Promise<EffectiveMailerSettings> {
+  const envReceiver = process.env.OWNER_NOTIFICATION_EMAIL?.trim() || "";
+  const envHost = process.env.SMTP_HOST?.trim() || "smtp.gmail.com";
+  const envRawPort = Number.parseInt(process.env.SMTP_PORT || "465", 10);
+  const envPort = Number.isInteger(envRawPort) && envRawPort > 0 ? envRawPort : 465;
+  const envUser = process.env.SMTP_USER?.trim() || "";
+  const envPass = process.env.SMTP_PASS || "";
+  const envFrom = process.env.SMTP_FROM?.trim() || "";
+
+  if (!getMongoClientPromise()) {
+    return {
+      receiverEmail: envReceiver,
+      senderEmail: envUser,
+      smtpHost: envHost,
+      smtpPort: envPort,
+      appPassword: envPass,
+      from: envFrom || (envUser ? `"Ujala Pumps" <${envUser}>` : ""),
+    };
+  }
+
+  try {
+    const db = await getDatabase();
+    const col = db.collection<EnquirySettingDocument>(SETTINGS_COLLECTION);
+    const [configDoc, legacyDoc] = await Promise.all([
+      col.findOne({ key: "email_config" }),
+      col.findOne({ key: "notification_email" }),
+    ]);
+
+    const receiverEmail =
+      (typeof configDoc?.receiverEmail === "string" && configDoc.receiverEmail) ||
+      (typeof legacyDoc?.email === "string" && legacyDoc.email) ||
+      envReceiver;
+
+    const senderEmail =
+      (typeof configDoc?.senderEmail === "string" && configDoc.senderEmail) ||
+      envUser;
+
+    const smtpHost =
+      (typeof configDoc?.smtpHost === "string" && configDoc.smtpHost) ||
+      envHost;
+
+    const smtpPort =
+      typeof configDoc?.smtpPort === "number" && configDoc.smtpPort > 0
+        ? configDoc.smtpPort
+        : envPort;
+
+    const decryptedDbPass =
+      typeof configDoc?.encryptedAppPassword === "string"
+        ? decryptSecret(configDoc.encryptedAppPassword)
+        : null;
+
+    const appPassword = decryptedDbPass || envPass;
+    const from =
+      senderEmail && senderEmail !== envUser
+        ? `"Ujala Pumps" <${senderEmail}>`
+        : envFrom || (senderEmail ? `"Ujala Pumps" <${senderEmail}>` : "");
+
+    return {
+      receiverEmail,
+      senderEmail,
+      smtpHost,
+      smtpPort,
+      appPassword,
+      from,
+    };
+  } catch {
+    return {
+      receiverEmail: envReceiver,
+      senderEmail: envUser,
+      smtpHost: envHost,
+      smtpPort: envPort,
+      appPassword: envPass,
+      from: envFrom || (envUser ? `"Ujala Pumps" <${envUser}>` : ""),
+    };
+  }
 }
 
-export async function saveNotificationEmailSetting(
-  rawEmail: string
-): Promise<{ ok: true; email: string } | { ok: false; error: string }> {
-  const email = rawEmail.trim().toLowerCase();
-  if (email.length > 0) {
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 120) {
-      return { ok: false, error: "Please enter a valid email address." };
-    }
+function isValidEmailAddress(value: string): boolean {
+  return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value) && value.length <= 120;
+}
+
+function isSafeSmtpHost(value: string): boolean {
+  return /^[a-zA-Z0-9.-]{3,120}$/.test(value) && !value.includes("..");
+}
+
+export async function saveEmailSettings(
+  raw: Record<string, unknown>
+): Promise<
+  { ok: true; settings: EmailSettingsSafe } | { ok: false; error: string }
+> {
+  const receiverEmail =
+    typeof raw.receiverEmail === "string"
+      ? raw.receiverEmail.trim().toLowerCase()
+      : "";
+  const senderEmail =
+    typeof raw.senderEmail === "string"
+      ? raw.senderEmail.trim().toLowerCase()
+      : "";
+  const smtpHostRaw =
+    typeof raw.smtpHost === "string" ? raw.smtpHost.trim() : "";
+  const smtpHost = smtpHostRaw || "smtp.gmail.com";
+  const parsedPort =
+    raw.smtpPort === undefined || raw.smtpPort === null || raw.smtpPort === ""
+      ? 465
+      : Number(raw.smtpPort);
+  const rawAppPassword =
+    typeof raw.appPassword === "string"
+      ? raw.appPassword.replace(/\s+/g, "").trim()
+      : "";
+  const clearAppPassword = Boolean(raw.clearAppPassword);
+
+  if (!receiverEmail || !isValidEmailAddress(receiverEmail)) {
+    return {
+      ok: false,
+      error: "Please enter a valid Receiver Gmail address.",
+    };
+  }
+
+  if (!senderEmail || !isValidEmailAddress(senderEmail)) {
+    return {
+      ok: false,
+      error: "Please enter a valid Sender Gmail address.",
+    };
+  }
+
+  if (!isSafeSmtpHost(smtpHost)) {
+    return {
+      ok: false,
+      error: "Please enter a valid SMTP host (e.g. smtp.gmail.com).",
+    };
+  }
+
+  if (!Number.isInteger(parsedPort) || parsedPort < 1 || parsedPort > 65535) {
+    return {
+      ok: false,
+      error: "SMTP port must be between 1 and 65535 (usually 465 or 587).",
+    };
+  }
+
+  if (rawAppPassword.length > 128) {
+    return {
+      ok: false,
+      error: "App Password cannot exceed 128 characters.",
+    };
   }
 
   const db = await getDatabase();
-  await db.collection<EnquirySettingDocument>(SETTINGS_COLLECTION).updateOne(
-    { key: "notification_email" },
-    { $set: { key: "notification_email", email, updatedAt: new Date() } },
+  const col = db.collection<EnquirySettingDocument>(SETTINGS_COLLECTION);
+  const existing = await col.findOne({ key: "email_config" });
+
+  let encryptedAppPassword = existing?.encryptedAppPassword || "";
+  if (clearAppPassword) {
+    encryptedAppPassword = "";
+  } else if (rawAppPassword.length > 0) {
+    encryptedAppPassword = encryptSecret(rawAppPassword);
+  }
+
+  const now = new Date();
+  await col.updateOne(
+    { key: "email_config" },
+    {
+      $set: {
+        key: "email_config",
+        receiverEmail,
+        senderEmail,
+        smtpHost,
+        smtpPort: parsedPort,
+        encryptedAppPassword,
+        updatedAt: now,
+      },
+    },
     { upsert: true }
   );
 
-  return { ok: true, email };
+  // Keep legacy key synced for any older readers
+  await col.updateOne(
+    { key: "notification_email" },
+    { $set: { key: "notification_email", email: receiverEmail, updatedAt: now } },
+    { upsert: true }
+  );
+
+  return {
+    ok: true,
+    settings: {
+      receiverEmail,
+      senderEmail,
+      smtpHost,
+      smtpPort: parsedPort,
+      hasAppPassword: Boolean(encryptedAppPassword),
+    },
+  };
 }
 
 /**

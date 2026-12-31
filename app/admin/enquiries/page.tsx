@@ -4,9 +4,10 @@ import { getAdminSession } from "@/lib/auth";
 import {
   getAllEnquiriesAdmin,
   getAllEnquiryTypesAdmin,
-  getNotificationEmailSetting,
+  getEffectiveMailerSettings,
+  getEmailSettingsSafe,
 } from "@/lib/enquiries";
-import { isMailerConfigured } from "@/lib/mailer";
+import { isEffectiveMailerReady } from "@/lib/mailer";
 
 export const dynamic = "force-dynamic";
 
@@ -16,20 +17,22 @@ export default async function AdminEnquiriesPage() {
     redirect("/admin/login");
   }
 
-  const [enquiriesResult, typesResult, notificationEmail] = await Promise.all([
-    getAllEnquiriesAdmin(),
-    getAllEnquiryTypesAdmin(),
-    getNotificationEmailSetting(),
-  ]);
+  const [enquiriesResult, typesResult, emailSettings, effectiveMailer] =
+    await Promise.all([
+      getAllEnquiriesAdmin(),
+      getAllEnquiryTypesAdmin(),
+      getEmailSettingsSafe(),
+      getEffectiveMailerSettings(),
+    ]);
 
   return (
     <EnquiriesPanel
       initialEnquiries={enquiriesResult.enquiries}
       initialTypes={typesResult.types}
-      initialNotificationEmail={notificationEmail}
+      initialEmailSettings={emailSettings}
+      initialAlertsReady={isEffectiveMailerReady(effectiveMailer)}
       dbConfigured={enquiriesResult.dbConfigured}
       dbError={enquiriesResult.dbError || typesResult.dbError}
-      mailerConfigured={isMailerConfigured()}
     />
   );
 }

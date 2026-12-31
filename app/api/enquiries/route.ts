@@ -2,7 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import {
   createEnquiry,
   getActiveEnquiryTypes,
-  getEffectiveOwnerEmail,
+  getEffectiveMailerSettings,
   updateEnquiryEmailResult,
   validateEnquiryInput,
 } from "@/lib/enquiries";
@@ -68,8 +68,8 @@ export async function POST(request: NextRequest) {
     );
   }
 
-  const ownerEmail = await getEffectiveOwnerEmail();
-  const mailResult = await sendOwnerEnquiryEmail(saved, ownerEmail);
+  const mailerSettings = await getEffectiveMailerSettings();
+  const mailResult = await sendOwnerEnquiryEmail(saved, mailerSettings);
   await updateEnquiryEmailResult(saved.id, mailResult.sent, mailResult.error).catch(
     () => undefined
   );

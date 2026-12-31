@@ -1,15 +1,16 @@
 import Image from "next/image";
+import Link from "next/link";
 import { Mail, MapPin, Phone } from "lucide-react";
 
 const QUICK_LINKS_LEFT = [
-  { label: "Home", href: "#home" },
-  { label: "About Us", href: "#about" },
-  { label: "Products", href: "#products" },
+  { label: "Home", href: "/#home" },
+  { label: "About Us", href: "/#about" },
+  { label: "Products", href: "/#products" },
 ];
 
 const QUICK_LINKS_RIGHT = [
-  { label: "Support", href: "#support" },
-  { label: "Contact", href: "#contact" },
+  { label: "Support", href: "/#support" },
+  { label: "Contact", href: "/#contact" },
 ];
 
 export default function Footer() {
@@ -19,8 +20,8 @@ export default function Footer() {
         <div className="grid grid-cols-1 gap-7 sm:grid-cols-2 lg:grid-cols-[1.1fr_1.2fr_1fr] lg:gap-0">
           {/* Column 1: Brand & Tagline */}
           <div className="lg:pr-8">
-            <a
-              href="#home"
+            <Link
+              href="/#home"
               className="inline-flex h-12 items-center overflow-hidden"
               aria-label="Ujala Pumps Home"
             >
@@ -31,7 +32,7 @@ export default function Footer() {
                 height={262}
                 className="h-[96px] w-[96px] object-contain"
               />
-            </a>
+            </Link>
             <p className="mt-3 text-[12.5px] leading-[1.6] text-slate-300">
               Reliable Pumping Solutions
               <br />
@@ -48,24 +49,24 @@ export default function Footer() {
               <ul className="space-y-2">
                 {QUICK_LINKS_LEFT.map((link) => (
                   <li key={link.label}>
-                    <a
+                    <Link
                       href={link.href}
                       className="transition-colors hover:text-white"
                     >
                       {link.label}
-                    </a>
+                    </Link>
                   </li>
                 ))}
               </ul>
               <ul className="space-y-2">
                 {QUICK_LINKS_RIGHT.map((link) => (
                   <li key={link.label}>
-                    <a
+                    <Link
                       href={link.href}
                       className="transition-colors hover:text-white"
                     >
                       {link.label}
-                    </a>
+                    </Link>
                   </li>
                 ))}
               </ul>
@@ -110,13 +111,16 @@ export default function Footer() {
         <div className="mx-auto flex max-w-[1280px] flex-col items-center justify-between gap-2 px-4 py-4 text-[11.5px] text-slate-400 sm:flex-row sm:px-6 lg:px-8">
           <p>&copy; 2026 Ujala Pumps. All Rights Reserved.</p>
           <div className="flex items-center gap-2">
-            <a href="#" className="transition-colors hover:text-white">
+            <Link
+              href="/privacy-policy"
+              className="transition-colors hover:text-white"
+            >
               Privacy Policy
-            </a>
+            </Link>
             <span aria-hidden="true">|</span>
-            <a href="#" className="transition-colors hover:text-white">
+            <Link href="/terms" className="transition-colors hover:text-white">
               Terms &amp; Conditions
-            </a>
+            </Link>
           </div>
         </div>
       </div>
