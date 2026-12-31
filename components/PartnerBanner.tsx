@@ -2,10 +2,15 @@
 
 import { useState } from "react";
 import Image from "next/image";
-import { ArrowRight, Headset } from "lucide-react";
+import { Headset } from "lucide-react";
 import ContactModal from "@/components/ContactModal";
+import type { EnquiryTypeOption } from "@/lib/enquiries";
 
-export default function PartnerBanner() {
+interface PartnerBannerProps {
+  enquiryTypes: EnquiryTypeOption[];
+}
+
+export default function PartnerBanner({ enquiryTypes }: PartnerBannerProps) {
   const [isModalOpen, setIsModalOpen] = useState(false);
 
   return (
@@ -69,13 +74,6 @@ export default function PartnerBanner() {
               Join our growing dealer network and be part of a trusted brand
               that delivers quality and performance.
             </p>
-            <a
-              href="#"
-              className="mt-5 inline-flex items-center gap-2 rounded-md border border-white/40 bg-black/25 px-5 py-2.5 text-[13px] font-medium text-white transition-colors hover:bg-white/15"
-            >
-              <span>Become a Partner</span>
-              <ArrowRight className="h-3.5 w-3.5" strokeWidth={2} />
-            </a>
           </div>
 
           {/* Right Floating White Card */}
@@ -106,6 +104,7 @@ export default function PartnerBanner() {
       <ContactModal
         isOpen={isModalOpen}
         onClose={() => setIsModalOpen(false)}
+        enquiryTypes={enquiryTypes}
       />
     </section>
   );

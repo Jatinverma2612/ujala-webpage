@@ -1,6 +1,5 @@
 import Image from "next/image";
 import {
-  ArrowRight,
   Lightbulb,
   Settings,
   Share2,
@@ -86,14 +85,6 @@ export default function AboutSection() {
               satisfaction, we continue to power progress across India and
               beyond.
             </p>
-
-            <a
-              href="#"
-              className="mt-6 inline-flex items-center gap-2 rounded-md bg-[#E30613] px-5 py-2.5 text-[13px] font-semibold text-white shadow-sm transition-colors hover:bg-[#c70510]"
-            >
-              <span>Know More About Us</span>
-              <ArrowRight className="h-4 w-4" strokeWidth={2.2} />
-            </a>
           </div>
 
           {/* Right Feature List */}

@@ -8,20 +8,31 @@ import TechnologySection from "@/components/TechnologySection";
 import WhyChooseSection from "@/components/WhyChooseSection";
 import PartnerBanner from "@/components/PartnerBanner";
 import Footer from "@/components/Footer";
+import { getActiveEnquiryTypes } from "@/lib/enquiries";
+import { getActiveNavbarLinks } from "@/lib/navbar";
+import { getActiveProducts } from "@/lib/products";
 
-export default function Home() {
+export const dynamic = "force-dynamic";
+
+export default async function Home() {
+  const [products, enquiryTypes, navLinks] = await Promise.all([
+    getActiveProducts(),
+    getActiveEnquiryTypes(),
+    getActiveNavbarLinks(),
+  ]);
+
   return (
     <div className="min-h-screen bg-white">
-      <Header />
+      <Header navLinks={navLinks} enquiryTypes={enquiryTypes} />
       <main>
         <Hero />
         <StatsBar />
-        <ProductsSection />
+        <ProductsSection products={products} />
         <AboutSection />
         <ApplicationsSection />
         <TechnologySection />
         <WhyChooseSection />
-        <PartnerBanner />
+        <PartnerBanner enquiryTypes={enquiryTypes} />
       </main>
       <Footer />
     </div>
